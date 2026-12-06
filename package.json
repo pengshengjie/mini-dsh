@@ -1,0 +1,77 @@
+{
+  "name": "@chengdureact/mini-dsh",
+  "version": "0.4.0",
+  "type": "module",
+  "description": "用 2000 行还原 DeepSeek Harness 的核心：Cordis 插件树、会话日志、agent loop、工具与 CLI，用来照着学 DSH",
+  "license": "MIT",
+  "author": "Shengjie Peng <speng@fintechautomation.com>",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "agent",
+    "agent-loop",
+    "llm",
+    "harness",
+    "learning"
+  ],
+  "homepage": "https://github.com/pengshengjie/mini-dsh#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pengshengjie/mini-dsh.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pengshengjie/mini-dsh/issues"
+  },
+  "main": "lib/index.js",
+  "bin": {
+    "mini-dsh": "bin/mini-dsh.js"
+  },
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "src",
+    "NOTICE",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "dev": "node --watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json && vite build",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
+    "check": "npm run typecheck && npm run test",
+    "pack:check": "node scripts/check-package.mjs",
+    "prepare": "npm run build:node",
+    "build:node": "tsc -p tsconfig.build.json",
+    "build:web": "vite build",
+    "dev:web": "vite build --watch",
+    "dev:web:hmr": "vite"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "^4.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@esbuild/win32-x64": "0.25.12",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "esbuild": "0.25.12",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~5.9.0",
+    "vite": "^6.4.6"
+  }
+}

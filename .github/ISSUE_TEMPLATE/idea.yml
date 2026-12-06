@@ -1,0 +1,18 @@
+name: 想法与讨论
+description: 提出一个教学方向的建议，或指出某段代码可以更清楚
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你的想法
+      description: 想加什么、想删什么、哪一段读起来仍然费解。
+    validations:
+      required: true
+  - type: textarea
+    id: dsh
+    attributes:
+      label: 与 DSH 的关系
+      description: 这件事在 DSH 里对应哪个包或文档？如果没有对应，说明它为什么仍然值得做。
+    validations:
+      required: false

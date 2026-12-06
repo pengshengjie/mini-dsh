@@ -1,0 +1,25 @@
+mini-dsh
+Copyright (c) 2026 mini-dsh contributors
+
+本项目是对 DeepSeek Harness（下称 DSH）架构的教学性重写（reconstruction），
+用于学习 DSH 的分层、插件模型与会话设计，它不是 DSH 的官方组成部分，
+与 DeepSeek AI 也没有隶属或背书关系。
+
+上游项目
+  名称    DeepSeek Harness (dsh)
+  仓库    https://github.com/deepseek-ai/deepseek-harness
+  许可    MIT License, Copyright (c) 2026 DeepSeek
+
+代码来源说明
+  本项目不包含 DSH 的源代码。模块划分、目录命名、核心概念（追加式会话日志、
+  turn/step 语义、能力接缝的三角色、Cordis 插件模型、事件模式）沿用 DSH 的设计，
+  具体实现为独立重写，规模约为 DSH 核心包的 1/4。文档中引用的 DSH 包名与路径
+  仅用于对照阅读。
+
+依赖许可
+  @deepseek-ai/cordis   MIT   DSH 维护的 Cordis 发行版
+  zod                   MIT   运行时参数校验与 JSON Schema 生成
+
+商标与名称
+  "DeepSeek"、"DeepSeek Harness" 属于其各自所有者。本项目名称 mini-dsh 仅表示
+  "mini 版的 DSH 教学实现"，不主张任何商标权利。
