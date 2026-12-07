@@ -10,8 +10,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import type { RpcResponse } from '../src/api/gateway/protocol.ts'
-import { createHarness, type TestHarness } from './helpers.ts'
+import type { RpcResponse } from '@/packages/api/gateway/src/stream-protocol.ts'
+import { createHarness, type TestHarness } from '@/tests/helpers.ts'
 
 /** 轮询直到条件成立。 */
 async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 4000): Promise<void> {
@@ -32,7 +32,7 @@ async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 
  * @returns 响应。
  */
 async function call(harness: TestHarness, method: string, params?: unknown): Promise<RpcResponse> {
-  const url = harness.booted.ctx.webServer.url
+  const url = harness.ctx.webServer.url
   assert.ok(url, 'web server should be listening')
   const response = await fetch(`${url}/api/rpc`, {
     method: 'POST',
@@ -59,7 +59,7 @@ async function ok<T = any>(harness: TestHarness, method: string, params?: unknow
 test('创建会话后能在列表与历史里看到', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
+    await Promise.resolve(harness.web)
 
     const created = await ok<{ id: string; cwd: string }>(harness, 'session.create', {})
     assert.equal(typeof created.id, 'string')
@@ -75,7 +75,7 @@ test('创建会话后能在列表与历史里看到', async () => {
     assert.ok('error' in missing)
     assert.equal(missing.error.code, 'NOT_FOUND')
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -83,19 +83,19 @@ test('创建会话后能在列表与历史里看到', async () => {
 test('send 之后轮次跑完，历史里有助手消息', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
+    await Promise.resolve(harness.web)
     const created = await ok<{ id: string }>(harness, 'session.create', {})
 
     await ok(harness, 'session.send', { id: created.id, input: 'go' })
 
-    const session = harness.booted.ctx.sessions.get(created.id)!
+    const session = harness.ctx.sessions.get(created.id)!
     await waitFor(() => session.events.some((event) => event.type === 'turn/end'))
 
     const types = session.events.map((event) => event.type)
     assert.ok(types.includes('request/header'))
     assert.ok(session.messages().some((message) => message.role === 'assistant'))
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -103,8 +103,8 @@ test('send 之后轮次跑完，历史里有助手消息', async () => {
 test('重复发送被 BUSY 拒绝', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
-    const ctx = harness.booted.ctx
+    await Promise.resolve(harness.web)
+    const ctx = harness.ctx
     ctx.llm.register({
       provider: 'slow',
       async *stream() {
@@ -125,7 +125,7 @@ test('重复发送被 BUSY 拒绝', async () => {
     const cancelled = await ok<{ cancelled: boolean }>(harness, 'session.cancel', { id: created.id })
     assert.equal(cancelled.cancelled, true)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -133,8 +133,8 @@ test('重复发送被 BUSY 拒绝', async () => {
 test('cancel 让轮次以 aborted 结束，并补齐工具结果', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
-    const ctx = harness.booted.ctx
+    await Promise.resolve(harness.web)
+    const ctx = harness.ctx
     ctx.llm.register({
       provider: 'slow',
       async *stream() {
@@ -160,7 +160,7 @@ test('cancel 让轮次以 aborted 结束，并补齐工具结果', async () => {
     const idle = await ok<{ cancelled: boolean }>(harness, 'session.cancel', { id: created.id })
     assert.equal(idle.cancelled, false)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -168,7 +168,7 @@ test('cancel 让轮次以 aborted 结束，并补齐工具结果', async () => {
 test('设置读写与模型列表', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
+    await Promise.resolve(harness.web)
 
     const models = await ok<{ current: string; models: Array<{ model: string }> }>(harness, 'models.list')
     assert.ok(models.models.length >= 2)
@@ -184,7 +184,7 @@ test('设置读写与模型列表', async () => {
     assert.ok('error' in bad)
     assert.equal(bad.error.code, 'BAD_SETTINGS')
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -193,13 +193,13 @@ test('workspace.set 校验目录并记下变更', async () => {
   const harness = await createHarness()
   const target = await mkdtemp(join(tmpdir(), 'mini-dsh-cwd-'))
   try {
-    await harness.booted.ctx.webServer.listen(0)
+    await Promise.resolve(harness.web)
     const created = await ok<{ id: string }>(harness, 'session.create', {})
 
     const moved = await ok<{ cwd: string }>(harness, 'workspace.set', { id: created.id, path: target })
     assert.equal(moved.cwd, target)
 
-    const session = harness.booted.ctx.sessions.get(created.id)!
+    const session = harness.ctx.sessions.get(created.id)!
     assert.equal(session.meta.cwd, target)
     assert.ok(session.events.some((event) => event.type === 'workspace/changed'))
 
@@ -207,7 +207,7 @@ test('workspace.set 校验目录并记下变更', async () => {
     assert.ok('error' in bad)
     assert.equal(bad.error.code, 'NOT_A_DIRECTORY')
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
     await rm(target, { recursive: true, force: true })
   }
@@ -216,12 +216,12 @@ test('workspace.set 校验目录并记下变更', async () => {
 test('未知方法返回 UNKNOWN_METHOD', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
+    await Promise.resolve(harness.web)
     const response = await call(harness, 'nope.nope')
     assert.ok('error' in response)
     assert.equal(response.error.code, 'UNKNOWN_METHOD')
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -231,7 +231,8 @@ const clientBuilt = existsSync(new URL('../dist/client/index.html', import.meta.
 test('静态页面与前端资源可访问', { skip: clientBuilt ? false : '先运行 pnpm run build:web' }, async () => {
   const harness = await createHarness()
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
+    const url = harness.web
+    assert.ok(url, 'web server should be listening')
 
     const page = await fetch(url)
     assert.equal(page.status, 200)
@@ -246,7 +247,7 @@ test('静态页面与前端资源可访问', { skip: clientBuilt ? false : '先�
     assert.equal(script.status, 200)
     assert.match(script.headers.get('content-type') ?? '', /javascript/)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })

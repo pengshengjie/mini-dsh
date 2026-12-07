@@ -13,7 +13,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
-import { defineTool } from '../src/core/tools/index.ts'
+import { defineTool } from '@/packages/core/tools/src/index.ts'
 
 /** 用于诊断的插件名。 */
 export const name = 'tool-clock'

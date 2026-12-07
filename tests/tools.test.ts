@@ -7,9 +7,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { z } from 'zod'
-import { defineTool, toJsonSchema } from '../src/core/tools/index.ts'
-import type { ToolExecutionContext } from '../src/core/tools/index.ts'
-import { createHarness } from './helpers.ts'
+import { defineTool, toJsonSchema } from '@/packages/core/tools/src/index.ts'
+import type { ToolExecutionContext } from '@/packages/core/tools/src/index.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /**
  * 构造一次工具调用所需的环境上下文。
@@ -21,7 +21,7 @@ function contextOf(harness: Awaited<ReturnType<typeof createHarness>>): ToolExec
   return {
     cwd: harness.dir,
     signal: new AbortController().signal,
-    session: harness.booted.agent.session,
+    session: harness.agent.session,
   }
 }
 
@@ -35,7 +35,7 @@ test('tool schema conversion drops the dialect marker', () => {
 test('unknown tools fail with an actionable result', async () => {
   const harness = await createHarness()
   try {
-    const result = await harness.booted.ctx.tools.execute(
+    const result = await harness.ctx.tools.execute(
       { id: 'c1', name: 'teleport', arguments: '{}' },
       contextOf(harness),
     )
@@ -50,14 +50,14 @@ test('unknown tools fail with an actionable result', async () => {
 test('malformed arguments and schema violations are reported, not thrown', async () => {
   const harness = await createHarness()
   try {
-    const badJson = await harness.booted.ctx.tools.execute(
+    const badJson = await harness.ctx.tools.execute(
       { id: 'c2', name: 'bash', arguments: '{not json' },
       contextOf(harness),
     )
     assert.equal(badJson.isError, true)
     assert.match(badJson.content, /BAD_ARGUMENTS|not valid JSON/)
 
-    const badShape = await harness.booted.ctx.tools.execute(
+    const badShape = await harness.ctx.tools.execute(
       { id: 'c3', name: 'bash', arguments: '{"command":42}' },
       contextOf(harness),
     )
@@ -71,7 +71,7 @@ test('malformed arguments and schema violations are reported, not thrown', async
 test('a hung tool is replaced by a timeout result', async () => {
   const harness = await createHarness()
   try {
-    harness.booted.ctx.tools.register(
+    harness.ctx.tools.register(
       defineTool({
         name: 'hang',
         description: 'never returns',
@@ -80,7 +80,7 @@ test('a hung tool is replaced by a timeout result', async () => {
         execute: () => new Promise(() => undefined),
       }),
     )
-    const result = await harness.booted.ctx.tools.execute(
+    const result = await harness.ctx.tools.execute(
       { id: 'c4', name: 'hang', arguments: '{}' },
       contextOf(harness),
     )
@@ -100,7 +100,7 @@ test('registering the same tool name twice fails loudly', async () => {
       parameters: z.object({}),
       execute: async () => ({ content: 'nope' }),
     })
-    assert.throws(() => harness.booted.ctx.tools.register(duplicate), /already registered/)
+    assert.throws(() => harness.ctx.tools.register(duplicate), /already registered/)
   } finally {
     await harness.dispose()
   }
@@ -109,7 +109,7 @@ test('registering the same tool name twice fails loudly', async () => {
 test('the bash tool reports exit codes and output', async () => {
   const harness = await createHarness()
   try {
-    const ok = await harness.booted.ctx.tools.execute(
+    const ok = await harness.ctx.tools.execute(
       { id: 'c5', name: 'bash', arguments: JSON.stringify({ command: 'echo hi' }) },
       contextOf(harness),
     )
@@ -117,7 +117,7 @@ test('the bash tool reports exit codes and output', async () => {
     assert.match(ok.content, /exit_code: 0/)
     assert.match(ok.content, /hi/)
 
-    const failing = await harness.booted.ctx.tools.execute(
+    const failing = await harness.ctx.tools.execute(
       { id: 'c6', name: 'bash', arguments: JSON.stringify({ command: 'exit 3' }) },
       contextOf(harness),
     )

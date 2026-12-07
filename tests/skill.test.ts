@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { parseSkillFile } from '../src/skill/skill-filesystem/index.ts'
-import { createHarness } from './helpers.ts'
+import { parseSkillFile } from '@/packages/skill/skill-filesystem/src/index.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /** 一份最小技能文件。 */
 const SKILL = `---
@@ -45,9 +45,9 @@ test('解析 frontmatter，缺 name 时视为无效', () => {
 })
 
 test('目录扫描能发现技能并读取正文', async () => {
-  const harness = await createHarness([], undefined, 'allow', writeSkill)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: writeSkill })
   try {
-    const { ctx } = harness.booted
+    const { ctx } = harness
     const list = await ctx.skills.list()
     assert.equal(list.length, 1)
     assert.deepEqual(list[0] && { name: list[0].name, description: list[0].description }, {
@@ -65,9 +65,9 @@ test('目录扫描能发现技能并读取正文', async () => {
 })
 
 test('skill 工具返回正文，未知名字给出可用列表', async () => {
-  const harness = await createHarness([], undefined, 'allow', writeSkill)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: writeSkill })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     const context = { cwd: harness.dir, signal: new AbortController().signal, session: agent.session }
 
     const found = await ctx.tools.execute({ id: 'c1', name: 'skill', arguments: '{"name":"hello"}' }, context)
@@ -85,9 +85,9 @@ test('skill 工具返回正文，未知名字给出可用列表', async () => {
 })
 
 test('技能目录进入系统提示词', async () => {
-  const harness = await createHarness([], undefined, 'allow', writeSkill)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: writeSkill })
   try {
-    const prompt = await harness.booted.ctx.systemPrompt.assemble({
+    const prompt = await harness.ctx.systemPrompt.assemble({
       cwd: harness.dir,
       platform: 'test',
       model: 'test',
@@ -101,9 +101,9 @@ test('技能目录进入系统提示词', async () => {
 })
 
 test('RPC 能列出技能', async () => {
-  const harness = await createHarness([], undefined, 'allow', writeSkill)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: writeSkill })
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
+    const url = harness.web
     const response = await fetch(`${url}/api/rpc`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -116,7 +116,7 @@ test('RPC 能列出技能', async () => {
       ['hello'],
     )
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })

@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHarness } from './helpers.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /** 等待一小段时间。 */
 function delay(milliseconds: number): Promise<void> {
@@ -16,7 +16,7 @@ function delay(milliseconds: number): Promise<void> {
 test('one turn records an ordered step sequence and dispatches its tool call', async () => {
   const harness = await createHarness()
   try {
-    const result = await harness.booted.ctx.agentLoop.turn(harness.booted.agent, 'check things')
+    const result = await harness.ctx.agentLoop.turn(harness.agent, 'check things')
 
     assert.equal(result.reason, 'complete')
     assert.equal(result.steps, 2)
@@ -24,7 +24,7 @@ test('one turn records an ordered step sequence and dispatches its tool call', a
     assert.match(result.finalContent, /scripted run complete/)
     assert.ok(result.finalContent.length < result.content.length, 'only the last step is the answer')
 
-    const events = harness.booted.agent.session.events
+    const events = harness.agent.session.events
     assert.deepEqual(
       events.map((event) => event.type),
       [
@@ -48,7 +48,7 @@ test('one turn records an ordered step sequence and dispatches its tool call', a
     assert.ok(toolResult && toolResult.type === 'tool/result')
     assert.match(toolResult.content, /hello-from-mini-dsh/)
     assert.equal(toolResult.isError, false)
-    assert.equal(harness.booted.agent.status, 'idle')
+    assert.equal(harness.agent.status, 'idle')
   } finally {
     await harness.dispose()
   }
@@ -58,12 +58,12 @@ test('the second step sees the recorded tool result in its request', async () =>
   const harness = await createHarness()
   try {
     const sent: string[][] = []
-    harness.booted.ctx.on('agent/request', (request, next) => {
+    harness.ctx.on('agent/request', (request, next) => {
       sent.push(request.messages.map((message) => message.role))
       return next()
     })
 
-    await harness.booted.ctx.agentLoop.turn(harness.booted.agent, 'check things')
+    await harness.ctx.agentLoop.turn(harness.agent, 'check things')
 
     assert.equal(sent.length, 2)
     assert.deepEqual(sent[0], ['system', 'user'])
@@ -79,14 +79,14 @@ test('an already-aborted signal closes the turn before the first step', async ()
     const controller = new AbortController()
     controller.abort()
 
-    const result = await harness.booted.ctx.agentLoop.turn(harness.booted.agent, 'do not run', {
+    const result = await harness.ctx.agentLoop.turn(harness.agent, 'do not run', {
       signal: controller.signal,
     })
 
     assert.equal(result.reason, 'aborted')
     assert.equal(result.steps, 0)
     assert.deepEqual(
-      harness.booted.agent.session.events.map((event) => event.type),
+      harness.agent.session.events.map((event) => event.type),
       ['session/start', 'turn/start', 'user/message', 'turn/end'],
     )
   } finally {
@@ -97,7 +97,7 @@ test('an already-aborted signal closes the turn before the first step', async ()
 test('aborting mid-stream stops the step and keeps the partial reply', async () => {
   const harness = await createHarness()
   try {
-    const ctx = harness.booted.ctx
+    const ctx = harness.ctx
     ctx.llm.register({
       provider: 'slow',
       async *stream() {
@@ -124,9 +124,9 @@ test('aborting mid-stream stops the step and keeps the partial reply', async () 
 })
 
 test('the step budget stops a model that never stops calling tools', async () => {
-  const harness = await createHarness(['--max-steps', '2'])
+  const harness = await createHarness({ args: ['--max-steps', '2'] })
   try {
-    const ctx = harness.booted.ctx
+    const ctx = harness.ctx
     ctx.llm.register({
       provider: 'loop',
       async *stream() {

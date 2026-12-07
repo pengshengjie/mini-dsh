@@ -6,10 +6,10 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { boot } from '../src/index.ts'
-import { Session, type SessionMeta } from '../src/core/session/index.ts'
-import { estimateTokens } from '../src/util/text.ts'
-import { createHarness } from './helpers.ts'
+import { boot } from '@/packages/boot/app-boot/src/index.ts'
+import { Session, type SessionMeta } from '@/packages/core/session/src/index.ts'
+import { estimateTokens } from '@/packages/util/text/src/index.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /** 独立会话用的最简元数据。 */
 const meta: SessionMeta = { id: 'test-session', createdAt: 0, cwd: '/tmp', provider: 'deepseek', model: 'deepseek-flash' }
@@ -89,20 +89,21 @@ test('snapshot counts turns, steps, and failed tools', () => {
 test('a persisted session reloads with identical model history', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.agentLoop.turn(harness.booted.agent, 'run the demo')
-    const before = harness.booted.agent.session.messages()
-    const id = harness.booted.agent.session.id
-    await harness.booted.ctx.sessionLog.flush()
+    await harness.ctx.agentLoop.turn(harness.agent, 'run the demo')
+    const before = harness.agent.session.messages()
+    const id = harness.agent.session.id
+    await harness.ctx.sessionLog.flush()
 
-    const stored = await harness.booted.ctx.sessionLog.load(id)
+    const stored = await harness.ctx.sessionLog.load(id)
     assert.ok(stored, 'the session file must exist')
     assert.equal(stored.meta.id, id)
 
-    const reopened = await boot(['--cwd', harness.dir, '--resume', id], harness.env)
+    const reopened = await createHarness({ home: harness.dir, args: ['--resume', id] })
     const after = reopened.agent.session.messages()
     assert.deepEqual(after, before)
     assert.equal(reopened.agent.session.events.at(0)?.type, 'session/start')
     await reopened.ctx.sessionLog.flush()
+    await reopened.ctx.webServer.close()
   } finally {
     await harness.dispose()
   }
@@ -112,7 +113,7 @@ test('resuming an unknown session fails loudly', async () => {
   const harness = await createHarness()
   try {
     await assert.rejects(
-      () => boot(['--cwd', harness.dir, '--resume', 'does-not-exist'], harness.env),
+      () => createHarness({ home: harness.dir, args: ['--resume', 'does-not-exist'] }),
       /was not found/,
     )
   } finally {

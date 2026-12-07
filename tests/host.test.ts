@@ -6,8 +6,8 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { HealthResponse, ServerEvent } from '../src/api/gateway/protocol.ts'
-import { createHarness } from './helpers.ts'
+import type { HealthResponse, ServerEvent } from '@/packages/api/gateway/src/stream-protocol.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /**
  * 从流里读到出现指定文本为止。
@@ -39,7 +39,7 @@ async function readUntil(
 test('健康检查返回会话数与当前模型', async () => {
   const harness = await createHarness()
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
+    const url = harness.web
     const response = await fetch(`${url}/api/health`)
     assert.equal(response.status, 200)
 
@@ -49,7 +49,7 @@ test('健康检查返回会话数与当前模型', async () => {
     assert.equal(body.sessions, 1)
     assert.match(body.version, /^\d+\.\d+\.\d+/)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -57,11 +57,11 @@ test('健康检查返回会话数与当前模型', async () => {
 test('未知路径返回 404', async () => {
   const harness = await createHarness()
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
+    const url = harness.web
     const response = await fetch(`${url}/api/nope`)
     assert.equal(response.status, 404)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -70,7 +70,7 @@ test('事件流先发 retry，再转发 turn/start', async () => {
   const harness = await createHarness()
   const controller = new AbortController()
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
+    const url = harness.web
     const response = await fetch(`${url}/api/events`, { signal: controller.signal })
     assert.equal(response.status, 200)
     assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/)
@@ -79,7 +79,7 @@ test('事件流先发 retry，再转发 turn/start', async () => {
     const opening = await readUntil(reader, 'retry:')
     assert.match(opening, /retry: 3000/)
 
-    harness.booted.ctx.emit('turn/start', harness.booted.agent, 'hello')
+    harness.ctx.emit('turn/start', harness.agent, 'hello')
     const forwarded = await readUntil(reader, 'turn/start')
     const payload = forwarded
       .split('\n')
@@ -88,11 +88,11 @@ test('事件流先发 retry，再转发 turn/start', async () => {
       .find((event) => event.type === 'turn/start')
 
     assert.ok(payload, '应当收到 turn/start 事件')
-    assert.equal(payload.sessionId, harness.booted.agent.session.id)
+    assert.equal(payload.sessionId, harness.agent.session.id)
     assert.deepEqual(payload.data, { input: 'hello' })
   } finally {
     controller.abort()
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -100,10 +100,10 @@ test('事件流先发 retry，再转发 turn/start', async () => {
 test('关闭服务后端口不再接受连接', async () => {
   const harness = await createHarness()
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
-    await harness.booted.ctx.webServer.close()
+    const url = harness.web
+    await harness.ctx.webServer.close()
     await assert.rejects(() => fetch(`${url}/api/health`))
-    assert.equal(harness.booted.ctx.webServer.url, undefined)
+    assert.equal(harness.ctx.webServer.url, undefined)
   } finally {
     await harness.dispose()
   }

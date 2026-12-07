@@ -1,65 +1,34 @@
 {
   "name": "@chengdureact/mini-dsh",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "用 2000 行还原 DeepSeek Harness 的核心：Cordis 插件树、会话日志、agent loop、工具与 CLI，用来照着学 DSH",
+  "description": "A miniature DeepSeek Harness: the same packages/ + apps/ + vendor/ shape as the source, with only the core code kept.",
   "license": "MIT",
-  "author": "Shengjie Peng <speng@fintechautomation.com>",
-  "keywords": [
-    "deepseek-harness",
-    "dsh",
-    "cordis",
-    "agent",
-    "agent-loop",
-    "llm",
-    "harness",
-    "learning"
-  ],
-  "homepage": "https://github.com/pengshengjie/mini-dsh#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/pengshengjie/mini-dsh.git"
-  },
-  "bugs": {
-    "url": "https://github.com/pengshengjie/mini-dsh/issues"
-  },
-  "main": "lib/index.js",
-  "bin": {
-    "mini-dsh": "bin/mini-dsh.js"
-  },
-  "exports": {
-    ".": "./lib/index.js"
-  },
-  "files": [
-    "bin",
-    "lib",
-    "src",
-    "NOTICE",
-    "dist"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "scripts": {
-    "start": "node src/index.ts",
-    "dev": "node --watch src/index.ts",
-    "build": "tsc -p tsconfig.build.json && vite build",
-    "prepack": "npm run build",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
-    "test": "node --test \"tests/*.test.ts\"",
-    "check": "npm run typecheck && npm run test",
-    "pack:check": "node scripts/check-package.mjs",
-    "prepare": "npm run build:node",
-    "build:node": "tsc -p tsconfig.build.json",
-    "build:web": "vite build",
-    "dev:web": "vite build --watch",
-    "dev:web:hmr": "vite"
-  },
+  "private": true,
+  "packageManager": "pnpm@11.28.5",
   "engines": {
     "node": ">=24"
   },
+  "bin": {
+    "dsh": "apps/cli/src/bin.ts"
+  },
+  "scripts": {
+    "dsh": "node --import ./scripts/alias-hooks.mjs apps/cli/src/bin.ts",
+    "start": "node --import ./scripts/alias-hooks.mjs apps/cli/src/bin.ts",
+    "start:web": "node --import ./scripts/alias-hooks.mjs apps/cli/src/bin.ts web",
+    "dev:web": "node --import ./scripts/alias-hooks.mjs scripts/dev-web.ts --poll",
+    "build:web": "vite build --config apps/web/vite.config.mjs",
+    "watch:web": "vite build --watch --config apps/web/vite.config.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "node --import ./scripts/alias-hooks.mjs --test \"tests/*.test.ts\""
+  },
   "dependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
+    "@deepseek-ai/cordis": "link:vendor/cordis",
+    "@deepseek-ai/cordis-plugin-include": "link:vendor/include",
+    "@deepseek-ai/cordis-plugin-loader": "link:vendor/loader",
+    "@deepseek-ai/cosmokit": "link:vendor/cosmokit",
+    "@deepseek-ai/schemastery": "link:vendor/schemastery",
+    "yaml": "^2.9.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -71,6 +40,8 @@
     "esbuild": "0.25.12",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rollup": "^4.70.0",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.0",
     "vite": "^6.4.6"
   }

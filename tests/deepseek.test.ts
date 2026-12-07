@@ -6,8 +6,8 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DeepSeekAdapter } from '../src/llm/llm-deepseek/index.ts'
-import { AssistantAccumulator, type LlmRequest } from '../src/llm/llm/index.ts'
+import { DeepSeekAdapter } from '@/packages/llm/llm-deepseek/src/index.ts'
+import { AssistantAccumulator, type LlmRequest } from '@/packages/llm/llm/src/index.ts'
 
 /**
  * 用一组 JSON 帧拼出一个 SSE 响应。

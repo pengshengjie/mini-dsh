@@ -9,8 +9,8 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { loadMcpConfig } from '../src/mcp/mcp-manager/index.ts'
-import { createHarness, type TestHarness } from './helpers.ts'
+import { loadMcpConfig } from '@/packages/mcp/mcp-manager/src/index.ts'
+import { createHarness, type TestHarness } from '@/tests/helpers.ts'
 
 /** 假服务端脚本的绝对路径。 */
 const FAKE_SERVER = fileURLToPath(new URL('./fixtures/fake-mcp-server.mjs', import.meta.url))
@@ -35,7 +35,7 @@ async function setupMcp(dir: string): Promise<void> {
  * @returns 响应体。
  */
 async function call(harness: TestHarness, method: string): Promise<any> {
-  const url = harness.booted.ctx.webServer.url
+  const url = harness.ctx.webServer.url
   assert.ok(url)
   const response = await fetch(`${url}/api/rpc`, {
     method: 'POST',
@@ -46,9 +46,9 @@ async function call(harness: TestHarness, method: string): Promise<any> {
 }
 
 test('连接后注入工具，调用返回内容，断开后撤销', async () => {
-  const harness = await createHarness([], undefined, 'allow', setupMcp)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: setupMcp })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
 
     assert.deepEqual(
       ctx.mcpManager.list().map((server) => server.name),
@@ -80,7 +80,7 @@ test('连接后注入工具，调用返回内容，断开后撤销', async () =>
 test('未知服务端连接时报错', async () => {
   const harness = await createHarness()
   try {
-    await assert.rejects(() => harness.booted.ctx.mcpManager.connect('nope'), /NO_MCP_SERVER|no MCP server/)
+    await assert.rejects(() => harness.ctx.mcpManager.connect('nope'), /NO_MCP_SERVER|no MCP server/)
   } finally {
     await harness.dispose()
   }
@@ -107,15 +107,15 @@ test('配置缺失或损坏时得到空列表', async () => {
 })
 
 test('RPC 能列出 MCP 服务端状态', async () => {
-  const harness = await createHarness([], undefined, 'allow', setupMcp)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: setupMcp })
   try {
-    await harness.booted.ctx.webServer.listen(0)
+    await Promise.resolve(harness.web)
     const payload = await call(harness, 'mcp.list')
     assert.ok(Array.isArray(payload.result))
     assert.equal(payload.result[0].name, 'fake')
     assert.equal(payload.result[0].status, 'idle')
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })

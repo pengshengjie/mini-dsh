@@ -1,0 +1,7 @@
+# The dsh-headless bundle patch: one-shot task mode directly over dsh-base.
+# It mounts no Host, HTTP server, or browser plugin: one task is answered,
+# printed, and the process exits.
+
+- insert:
+    - id: headless-startup
+      name: './src/startup.ts'

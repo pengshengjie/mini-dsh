@@ -1,9 +1,8 @@
 node_modules/
-lib/
+.pnpm-store/
 dist/
+lib/
+*.tsbuildinfo
+.cordis/
 .env
-*.log
-*.tgz
-.DS_Store
-.npmrc
-.vscode/
+.DSH_HOME/

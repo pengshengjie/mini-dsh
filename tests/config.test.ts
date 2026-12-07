@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { isAbsolute } from 'node:path'
 import test from 'node:test'
-import { resolveConfig } from '../src/util/config.ts'
+import { resolveConfig } from '@/packages/util/config/src/index.ts'
 
 /** 一个带凭据的环境，避免触发 MISSING_API_KEY。 */
 const baseEnv: NodeJS.ProcessEnv = { DEEPSEEK_API_KEY: 'test-key' }

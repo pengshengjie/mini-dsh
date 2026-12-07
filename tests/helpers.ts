@@ -11,8 +11,15 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { boot, type Booted } from '../src/index.ts'
-import type { LlmAdapter, LlmChunk, LlmRequest } from '../src/llm/llm/index.ts'
+import { fileURLToPath } from 'node:url'
+import type { Context } from '@deepseek-ai/cordis'
+import { runProfile } from '@/packages/boot/app-boot/src/index.ts'
+import { createLaunchEnvironmentSnapshot } from '@/packages/util/launch-environment/src/index.ts'
+import type { LlmAdapter, LlmChunk, LlmRequest } from '@/packages/llm/llm/src/index.ts'
+import type { Agent } from '@/packages/core/agent/src/index.ts'
+
+/** 本安装的 `package.json` 绝对路径。 */
+const INSTALL_ANCHOR = fileURLToPath(new URL('../package.json', import.meta.url))
 
 /** 一步脚本化回复。 */
 export interface ScriptStep {
@@ -91,63 +98,89 @@ export function defaultScript(): ScriptedAdapter {
 
 /** 一个已启动的 harness，连同它的临时目录。 */
 export interface TestHarness {
-  /** 已挂载的上下文与开启的 agent。 */
-  booted: Booted
-  /** 临时工作目录。 */
+  /** 已挂载的上下文。 */
+  ctx: Context
+  /** 临时工作目录，同时是本次运行的 Harness 家目录。 */
   dir: string
-  /** 本次启动使用的环境，可复用于第二次启动。 */
-  env: NodeJS.ProcessEnv
+  /** 开启的 agent。 */
+  agent: Agent
+  /** 宿主服务的访问地址。 */
+  web: string | undefined
   /** 刷盘并删除目录。 */
   dispose(): Promise<void>
 }
 
+/** {@link createHarness} 的选项。 */
+export interface HarnessOptions {
+  /** 追加在默认参数之后的额外应用参数。 */
+  args?: string[]
+  /** 替换默认脚本。 */
+  script?: Script
+  /** 审批响应方式：默认自动放行，`manual` 交给测试自己回答。 */
+  approval?: 'allow' | 'deny' | 'manual'
+  /** 启动前在临时目录里铺文件的钩子。 */
+  setup?: (dir: string) => Promise<void>
+  /** 复用已有的家目录；缺省时新建一个临时目录。 */
+  home?: string
+  /** 追加到启动环境快照里的变量。 */
+  env?: Record<string, string>
+}
+
 /**
- * 在一个全新的临时目录里启动 harness，并装上脚本适配器。
+ * 在一个全新的临时目录里启动 Web profile，并装上脚本适配器。
  *
- * @param args - 追加在默认参数之后的额外 CLI 参数。
- * @param script - 替换默认脚本。
- * @param approval - 审批响应方式：默认自动放行，`manual` 交给测试自己回答。
- * @param setup - 启动前在临时目录里铺文件的钩子。
+ * @param options - 启动选项。
  * @returns harness 句柄。
  */
-export async function createHarness(
-  args: string[] = [],
-  script?: Script,
-  approval: 'allow' | 'deny' | 'manual' = 'allow',
-  setup?: (dir: string) => Promise<void>,
-): Promise<TestHarness> {
-  const dir = await mkdtemp(join(tmpdir(), 'mini-dsh-'))
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    MINI_DSH_HOME: dir,
-    MINI_DSH_SESSION_DIR: join(dir, 'sessions'),
-    DEEPSEEK_API_KEY: 'test-key',
-  }
+export async function createHarness(options: HarnessOptions = {}): Promise<TestHarness> {
+  const { args = [], script, approval = 'allow', setup, home, env = {} } = options
+  const dir = home ?? await mkdtemp(join(tmpdir(), 'mini-dsh-'))
+  const environment = createLaunchEnvironmentSnapshot([{
+    source: 'process',
+    values: {
+      DSH_HOME: dir,
+      MINI_DSH_SESSION_DIR: join(dir, 'sessions'),
+      DEEPSEEK_API_KEY: 'test-key',
+      ...env,
+    },
+  }])
 
   await setup?.(dir)
-  const booted = await boot(['--cwd', dir, ...args], env)
-  booted.ctx.llm.register(script ? new ScriptedAdapter(script) : defaultScript())
+  const ctx = await runProfile({
+    environment,
+    profile: 'web',
+    patchFiles: [],
+    args: ['--cwd', dir, '--port', '0', ...args],
+    installAnchor: INSTALL_ANCHOR,
+    cwd: dir,
+    home: dir,
+  })
+  ctx.llm.register(script ? new ScriptedAdapter(script) : defaultScript())
 
   if (approval !== 'manual') {
-    booted.ctx.on('approval/request', (request) => {
-      booted.ctx.approval.respond(request.id, approval)
+    ctx.on('approval/request', (request) => {
+      ctx.approval.respond(request.id, approval)
     })
   }
 
+  const agent = ctx.get('bootAgent')
+  if (!agent) throw new Error('web profile did not publish a boot agent')
   return {
-    booted,
+    ctx,
     dir,
-    env,
+    agent,
+    get web() { return ctx.webServer.url },
     async dispose() {
-      await booted.ctx.webServer.close().catch(() => undefined)
-      for (const job of booted.ctx.jobs.list()) {
-        if (job.status === 'running') booted.ctx.jobs.kill(job.id)
+      await ctx.webServer.close().catch(() => undefined)
+      for (const job of ctx.jobs.list()) {
+        if (job.status === 'running') ctx.jobs.kill(job.id)
       }
       for (let attempt = 0; attempt < 50; attempt += 1) {
-        if (booted.ctx.jobs.list().every((job) => job.status !== 'running')) break
+        if (ctx.jobs.list().every((job) => job.status !== 'running')) break
         await new Promise((resolve) => setTimeout(resolve, 20))
       }
-      await booted.ctx.sessionLog.flush()
+      await ctx.sessionLog.flush()
+      await ctx.fiber.dispose()
       await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
     },
   }

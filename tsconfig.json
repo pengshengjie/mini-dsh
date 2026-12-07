@@ -5,6 +5,10 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"]
+    },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -15,6 +19,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "examples/**/*.ts"],
-  "exclude": ["src/client/**", "dist/**"]
+  "include": ["packages/**/*.ts", "apps/cli/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "examples/**/*.ts"],
+  "exclude": ["packages/client/**", "packages/bundle/**", "vendor/**", "node_modules/**", "apps/web/**"]
 }

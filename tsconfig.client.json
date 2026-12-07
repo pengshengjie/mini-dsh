@@ -1,11 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": [
-      "ES2023",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -13,8 +9,6 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["src/client/**/*.ts", "src/client/**/*.tsx"],
-  "exclude": [
-    "dist/**"
-  ]
+  "include": ["packages/client/**/*.ts", "packages/client/**/*.tsx", "apps/web/**/*.ts", "apps/web/**/*.tsx"],
+  "exclude": ["node_modules/**"]
 }

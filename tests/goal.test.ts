@@ -6,8 +6,8 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { boot } from '../src/index.ts'
-import { createHarness } from './helpers.ts'
+import { boot } from '@/packages/boot/app-boot/src/index.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /** 轮询直到条件成立。 */
 async function waitFor(predicate: () => boolean, timeoutMs = 4000): Promise<void> {
@@ -22,7 +22,7 @@ async function waitFor(predicate: () => boolean, timeoutMs = 4000): Promise<void
 test('目标可以被创建、暂停、恢复、完成', async () => {
   const harness = await createHarness()
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
 
     const created = ctx.goals.create(agent, { objective: '修好测试' })
     assert.equal(created.status, 'active')
@@ -46,16 +46,17 @@ test('目标可以被创建、暂停、恢复、完成', async () => {
 test('目标随会话重开而保留', async () => {
   const harness = await createHarness()
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     ctx.goals.create(agent, { objective: '把文档补完' })
     const id = agent.session.id
     await ctx.sessionLog.flush()
 
-    const reopened = await boot(['--cwd', harness.dir, '--resume', id], harness.env)
+    const reopened = await createHarness({ home: harness.dir, args: ['--resume', id] })
     const goal = reopened.ctx.goals.get(reopened.agent)
     assert.equal(goal?.objective, '把文档补完')
     assert.equal(goal?.status, 'active')
     await reopened.ctx.sessionLog.flush()
+    await reopened.ctx.webServer.close()
   } finally {
     await harness.dispose()
   }
@@ -64,7 +65,7 @@ test('目标随会话重开而保留', async () => {
 test('goal 工具能读取与写入目标', async () => {
   const harness = await createHarness()
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     const context = { cwd: harness.dir, signal: new AbortController().signal, session: agent.session }
 
     const empty = await ctx.tools.execute({ id: 'g1', name: 'goal', arguments: '{"action":"get"}' }, context)
@@ -86,11 +87,12 @@ test('goal 工具能读取与写入目标', async () => {
 })
 
 test('目标会自动续跑，到达上限后暂停', async () => {
-  const previous = process.env['MINI_DSH_GOAL_MAX_ROUNDS']
-  process.env['MINI_DSH_GOAL_MAX_ROUNDS'] = '1'
-  const harness = await createHarness(undefined, () => ({ content: 'done' }))
+  const harness = await createHarness({
+    script: () => ({ content: 'done' }),
+    env: { MINI_DSH_GOAL_MAX_ROUNDS: '1' },
+  })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     ctx.goals.create(agent, { objective: '一直做下去' })
 
     await ctx.agentLoop.turn(agent, '开始')
@@ -101,8 +103,6 @@ test('目标会自动续跑，到达上限后暂停', async () => {
     const turns = agent.session.events.filter((event) => event.type === 'turn/end')
     assert.equal(turns.length, 2, '手动一轮 + 自动一轮')
   } finally {
-    if (previous === undefined) delete process.env['MINI_DSH_GOAL_MAX_ROUNDS']
-    else process.env['MINI_DSH_GOAL_MAX_ROUNDS'] = previous
     await harness.dispose()
   }
 })
@@ -110,7 +110,7 @@ test('目标会自动续跑，到达上限后暂停', async () => {
 test('连续相同调用会被加上提醒', async () => {
   const harness = await createHarness()
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     const context = { cwd: harness.dir, signal: new AbortController().signal, session: agent.session }
     const call = { id: 'r1', name: 'bash', arguments: JSON.stringify({ command: 'echo same' }) }
 

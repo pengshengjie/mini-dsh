@@ -8,12 +8,12 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { createHarness } from './helpers.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 test('设置默认来自启动配置', async () => {
   const harness = await createHarness()
   try {
-    const settings = harness.booted.ctx.settings.get()
+    const settings = harness.ctx.settings.get()
     assert.equal(settings.provider, 'deepseek')
     assert.equal(settings.model, 'deepseek-flash')
     assert.equal(settings.maxSteps, 32)
@@ -26,7 +26,7 @@ test('设置默认来自启动配置', async () => {
 test('更新会落盘，并能被重新读回', async () => {
   const harness = await createHarness()
   try {
-    const { ctx } = harness.booted
+    const { ctx } = harness
     await ctx.settings.update({ model: 'deepseek-v4-pro', maxSteps: 8 })
     assert.equal(ctx.settings.get().model, 'deepseek-v4-pro')
 
@@ -35,7 +35,7 @@ test('更新会落盘，并能被重新读回', async () => {
 
     const second = await createHarness()
     try {
-      assert.equal(second.booted.ctx.settings.get().maxSteps, 32, '另一个实例读的是它自己的目录')
+      assert.equal(second.ctx.settings.get().maxSteps, 32, '另一个实例读的是它自己的目录')
     } finally {
       await second.dispose()
     }
@@ -47,7 +47,7 @@ test('更新会落盘，并能被重新读回', async () => {
 test('非法值被拒绝，且不会改动当前设置', async () => {
   const harness = await createHarness()
   try {
-    const { ctx } = harness.booted
+    const { ctx } = harness
     await assert.rejects(() => ctx.settings.update({ maxSteps: 0 }), /BAD_SETTINGS|invalid settings/)
     await assert.rejects(() => ctx.settings.update({ approval: 'sometimes' as never }), /invalid settings/)
     assert.equal(ctx.settings.get().maxSteps, 32)
@@ -62,7 +62,7 @@ test('损坏的设置文件退回默认值而不是崩掉', async () => {
   try {
     const { writeFile } = await import('node:fs/promises')
     await writeFile(join(harness.dir, 'settings.json'), '{ not json', 'utf8')
-    const loaded = await harness.booted.ctx.settings.load()
+    const loaded = await harness.ctx.settings.load()
     assert.equal(loaded.model, 'deepseek-flash')
   } finally {
     await harness.dispose()

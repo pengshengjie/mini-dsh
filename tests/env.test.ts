@@ -9,7 +9,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { loadDotEnv, parseArgs, expandHome } from '../src/util/env.ts'
+import { loadDotEnv, parseArgs, expandHome } from '@/packages/util/env/src/index.ts'
 
 test('dotenv values fill the environment without overriding it', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'mini-dsh-env-'))

@@ -12,7 +12,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { LlmAdapter, LlmChunk, LlmRequest } from '../src/llm/llm/index.ts'
+import type { LlmAdapter, LlmChunk, LlmRequest } from '@/packages/llm/llm/src/index.ts'
 
 /**
  * 把用户最后一句话原样吐回来的适配器。

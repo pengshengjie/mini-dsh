@@ -1,0 +1,6 @@
+# The dsh-tui bundle patch: the terminal REPL over dsh-base. It mounts no Host,
+# HTTP server, or browser plugin.
+
+- insert:
+    - id: tui-startup
+      name: './src/startup.ts'

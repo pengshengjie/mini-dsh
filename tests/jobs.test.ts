@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHarness, type TestHarness } from './helpers.ts'
+import { createHarness, type TestHarness } from '@/tests/helpers.ts'
 
 /** 轮询直到条件成立。 */
 async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void> {
@@ -27,7 +27,7 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void
  * @returns 响应体。
  */
 async function call(harness: TestHarness, method: string, params?: unknown): Promise<any> {
-  const url = harness.booted.ctx.webServer.url
+  const url = harness.ctx.webServer.url
   assert.ok(url, 'web server should be listening')
   const response = await fetch(`${url}/api/rpc`, {
     method: 'POST',
@@ -46,7 +46,7 @@ const LONG_COMMAND =
 test('启动的作业会跑完，输出可增量读取', async () => {
   const harness = await createHarness()
   try {
-    const { ctx } = harness.booted
+    const { ctx } = harness
     const job = ctx.jobs.start({ command: 'echo hello-job', cwd: harness.dir })
     assert.equal(job.status, 'running')
 
@@ -73,7 +73,7 @@ test('启动的作业会跑完，输出可增量读取', async () => {
 test('终止长任务，并拒绝重复终止', async () => {
   const harness = await createHarness()
   try {
-    const { ctx } = harness.booted
+    const { ctx } = harness
     const job = ctx.jobs.start({ command: LONG_COMMAND, cwd: harness.dir })
 
     await new Promise((resolve) => setTimeout(resolve, 300))
@@ -88,10 +88,10 @@ test('终止长任务，并拒绝重复终止', async () => {
 test('RPC 能列出、读取与终止作业', async () => {
   const harness = await createHarness()
   try {
-    await harness.booted.ctx.webServer.listen(0)
-    const job = harness.booted.ctx.jobs.start({ command: 'echo rpc-job', cwd: harness.dir })
+    await Promise.resolve(harness.web)
+    const job = harness.ctx.jobs.start({ command: 'echo rpc-job', cwd: harness.dir })
 
-    await waitFor(() => harness.booted.ctx.jobs.get(job.id)?.status !== 'running')
+    await waitFor(() => harness.ctx.jobs.get(job.id)?.status !== 'running')
 
     const list = await call(harness, 'job.list')
     assert.ok(Array.isArray(list.result))
@@ -107,7 +107,7 @@ test('RPC 能列出、读取与终止作业', async () => {
     const killed = await call(harness, 'job.kill', { id: job.id })
     assert.equal(killed.result.killed, false)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })
@@ -115,7 +115,7 @@ test('RPC 能列出、读取与终止作业', async () => {
 test('bash 的 background 参数返回作业 id', async () => {
   const harness = await createHarness()
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     const result = await ctx.tools.execute(
       { id: 'call-1', name: 'bash', arguments: JSON.stringify({ command: 'echo bg', background: true }) },
       { cwd: harness.dir, signal: new AbortController().signal, session: agent.session },

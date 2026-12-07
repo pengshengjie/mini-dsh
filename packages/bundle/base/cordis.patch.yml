@@ -1,0 +1,201 @@
+# The dsh-base bundle patch: the shared core of every base-backed profile, applied as
+# ONE insert over the empty profile root. Later bundle patches and the profile's own
+# cordis.patch.yml address these rows by id, last write winning per row.
+#
+# Every `name` is relative to this file; app-boot resolves it to an absolute file URL.
+# `!!js` values are evaluated against the entry's own context, so a row reading
+# `ctx.launchOptions` (published by the launcher before any entry mounts) must inject it.
+
+- insert:
+    - id: llm
+      name: '../../llm/llm/src/index.ts'
+
+    - id: llm-deepseek
+      name: '../../llm/llm-deepseek/src/index.ts'
+      inject: [llm, launchOptions]
+      config:
+        apiKey: !!js ctx.launchOptions.apiKey
+        baseUrl: !!js ctx.launchOptions.baseUrl
+
+    - id: session
+      name: '../../core/session/src/index.ts'
+
+    - id: settings
+      name: '../../settings/settings/src/index.ts'
+      inject: [launchOptions]
+      config:
+        path: !!js ctx.launchOptions.settingsPath
+        defaults: !!js ctx.launchOptions.settings
+
+    - id: session-persistence
+      name: '../../session/session-persistence/src/index.ts'
+      inject: [launchOptions]
+      config:
+        directory: !!js ctx.launchOptions.sessionDir
+        enabled: !!js ctx.launchOptions.persist
+
+    - id: working-directory
+      name: '../../session/working-directory/src/index.ts'
+      inject: [launchOptions]
+      config:
+        defaultDirectory: !!js ctx.launchOptions.cwd
+
+    - id: system-prompt
+      name: '../../core/system-prompt/src/index.ts'
+
+    - id: system-prompt-builtin
+      name: '../../core/system-prompt/src/builtin.ts'
+
+    - id: tools
+      name: '../../core/tools/src/index.ts'
+
+    - id: agent
+      name: '../../core/agent/src/index.ts'
+
+    - id: agent-loop
+      name: '../../core/agent-loop/src/index.ts'
+      inject: [launchOptions]
+      config:
+        maxSteps: !!js ctx.launchOptions.maxSteps
+        fallbackPrompt: 'You are mini-dsh, a terminal coding agent.'
+        temperature: !!js ctx.launchOptions.temperature
+        maxTokens: !!js ctx.launchOptions.maxTokens
+
+    - id: shell
+      name: '../../shell/shell/src/index.ts'
+
+    - id: shell-local
+      name: '../../shell/bash-local/src/index.ts'
+
+    - id: fs
+      name: '../../fs/fs/src/index.ts'
+
+    - id: approval
+      name: '../../interaction/user-approval/src/index.ts'
+      config:
+        timeoutMs: 120000
+
+    - id: user-questions
+      name: '../../interaction/user-questions/src/index.ts'
+      config:
+        timeoutMs: 600000
+
+    - id: goals
+      name: '../../goal/goal/src/index.ts'
+
+    - id: goal-round-driver
+      name: '../../goal/goal-round-driver/src/index.ts'
+      inject: [launchOptions]
+      config:
+        maxRounds: !!js ctx.launchOptions.goalMaxRounds
+
+    - id: jobs
+      name: '../../jobs/jobs/src/index.ts'
+
+    - id: jobs-local
+      name: '../../jobs/jobs-local/src/index.ts'
+      inject: [launchOptions]
+      config:
+        maxOutputBytes: 262144
+        directory: !!js ctx.launchOptions.jobsDir
+
+    - id: skills
+      name: '../../skill/skill/src/index.ts'
+
+    - id: skill-filesystem
+      name: '../../skill/skill-filesystem/src/index.ts'
+      inject: [launchOptions]
+      config:
+        roots: !!js ctx.launchOptions.skillRoots
+
+    - id: mcp-manager
+      name: '../../mcp/mcp-manager/src/index.ts'
+      inject: [launchOptions]
+      config:
+        configPath: !!js ctx.launchOptions.mcpConfigPath
+
+    - id: plugin-manager
+      name: '../../boot/plugin-manager/src/index.ts'
+      inject: [launchOptions]
+      config:
+        directory: !!js ctx.launchOptions.pluginsDir
+
+    # Web capability
+    - id: web
+      name: '../../web/web/src/index.ts'
+
+    - id: web-fetch-http
+      name: '../../web/web-fetch-http/src/index.ts'
+
+    # Context compaction
+    - id: compaction
+      name: '../../compaction/compaction/src/index.ts'
+      config:
+        threshold: 120000
+        keepRecent: 6
+
+    - id: commands
+      name: '../../interaction/commands/src/index.ts'
+
+    - id: command-compact
+      name: '../../compaction/command-compact/src/index.ts'
+
+    # Scheduled tasks
+    - id: schedule
+      name: '../../schedule/schedule/src/index.ts'
+      inject: [launchOptions]
+      config:
+        path: !!js ctx.launchOptions.schedulePath
+        tickMs: 30000
+
+    # Subagents
+    - id: subagents
+      name: '../../subagent/subagent/src/index.ts'
+      config:
+        maxDepth: 2
+        maxSteps: 32
+
+    # Tool plugins and policies
+    - id: tool-timeout
+      name: '../../guard/timeout-policy/src/index.ts'
+
+    - id: repeat-tool-reminder
+      name: '../../guard/repeat-tool-reminder/src/index.ts'
+      config:
+        limit: 3
+
+    - id: approval-policy
+      name: '../../interaction/permission-presets/src/index.ts'
+
+    - id: tool-bash
+      name: '../../shell/tool-bash/src/index.ts'
+
+    - id: tool-fs
+      name: '../../fs/tool-fs/src/index.ts'
+
+    - id: tool-ask-user
+      name: '../../interaction/tool-ask-user/src/index.ts'
+
+    - id: tool-jobs
+      name: '../../jobs/tool-jobs/src/index.ts'
+
+    - id: tool-skill
+      name: '../../skill/tool-skill/src/index.ts'
+
+    - id: tool-goal
+      name: '../../goal/tool-goal/src/index.ts'
+
+    - id: tool-todo
+      name: '../../todo/tool-todo/src/index.ts'
+
+    - id: plan-mode
+      name: '../../plan/plan-mode/src/index.ts'
+
+    - id: tool-web
+      name: '../../web/tool-web/src/index.ts'
+
+    - id: tool-schedule
+      name: '../../schedule/tool-schedule/src/index.ts'
+
+    - id: tool-subagent
+      name: '../../subagent/tool-subagent/src/index.ts'

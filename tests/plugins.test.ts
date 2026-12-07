@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { createHarness } from './helpers.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 /** 示例插件的清单。 */
 const MANIFEST = {
@@ -46,24 +46,24 @@ async function setupPlugin(dir: string): Promise<void> {
 }
 
 test('启动时能发现插件，默认未加载', async () => {
-  const harness = await createHarness([], undefined, 'allow', setupPlugin)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: setupPlugin })
   try {
-    const plugins = harness.booted.ctx.pluginManager.list()
+    const plugins = harness.ctx.pluginManager.list()
     assert.equal(plugins.length, 1)
     assert.deepEqual(
       { name: plugins[0]?.name, version: plugins[0]?.version, enabled: plugins[0]?.enabled },
       { name: 'hello-plugin', version: '1.2.3', enabled: false },
     )
-    assert.equal(harness.booted.ctx.tools.get('hello_echo'), undefined)
+    assert.equal(harness.ctx.tools.get('hello_echo'), undefined)
   } finally {
     await harness.dispose()
   }
 })
 
 test('启用后注入工具，停用后撤销', async () => {
-  const harness = await createHarness([], undefined, 'allow', setupPlugin)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: setupPlugin })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
 
     const enabled = await ctx.pluginManager.enable('hello-plugin')
     assert.equal(enabled.enabled, true)
@@ -87,17 +87,17 @@ test('启用后注入工具，停用后撤销', async () => {
 test('未知插件报 NO_PLUGIN', async () => {
   const harness = await createHarness()
   try {
-    await assert.rejects(() => harness.booted.ctx.pluginManager.enable('nope'), /NO_PLUGIN|no plugin named/)
-    await assert.rejects(() => harness.booted.ctx.pluginManager.disable('nope'), /no plugin named/)
+    await assert.rejects(() => harness.ctx.pluginManager.enable('nope'), /NO_PLUGIN|no plugin named/)
+    await assert.rejects(() => harness.ctx.pluginManager.disable('nope'), /no plugin named/)
   } finally {
     await harness.dispose()
   }
 })
 
 test('RPC 能列出并启用插件', async () => {
-  const harness = await createHarness([], undefined, 'allow', setupPlugin)
+  const harness = await createHarness({ script: undefined, approval: 'allow', setup: setupPlugin })
   try {
-    const url = await harness.booted.ctx.webServer.listen(0)
+    const url = harness.web
     const call = async (method: string, params?: unknown) => {
       const response = await fetch(`${url}/api/rpc`, {
         method: 'POST',
@@ -117,7 +117,7 @@ test('RPC 能列出并启用插件', async () => {
     const disabled = (await call('plugin.disable', { name: 'hello-plugin' })) as { result: { enabled: boolean } }
     assert.equal(disabled.result.enabled, false)
   } finally {
-    await harness.booted.ctx.webServer.close()
+    await harness.ctx.webServer.close()
     await harness.dispose()
   }
 })

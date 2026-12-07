@@ -6,12 +6,12 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHarness } from './helpers.ts'
+import { createHarness } from '@/tests/helpers.ts'
 
 test('write then read round-trips through relative paths', async () => {
   const harness = await createHarness()
   try {
-    const fs = harness.booted.ctx.fs
+    const fs = harness.ctx.fs
     const written = await fs.writeText('notes/todo.txt', 'one\ntwo\n', harness.dir)
 
     assert.equal(written.created, true)
@@ -27,7 +27,7 @@ test('write then read round-trips through relative paths', async () => {
 test('edit refuses a missing or ambiguous match', async () => {
   const harness = await createHarness()
   try {
-    const fs = harness.booted.ctx.fs
+    const fs = harness.ctx.fs
     await fs.writeText('a.txt', 'alpha\nbeta\n', harness.dir)
 
     await assert.rejects(() => fs.editText('a.txt', 'gamma', 'x', false, harness.dir), /does not appear/)
@@ -49,15 +49,15 @@ test('edit refuses a missing or ambiguous match', async () => {
 test('list sorts directories before files', async () => {
   const harness = await createHarness()
   try {
-    const fs = harness.booted.ctx.fs
+    const fs = harness.ctx.fs
     await fs.writeText('z.txt', 'z', harness.dir)
     await fs.writeText('dir/a.txt', 'a', harness.dir)
 
     const entries = await fs.list('.', harness.dir)
-    assert.deepEqual(
-      entries.map((entry) => `${entry.kind}:${entry.name}`),
-      ['dir:dir', 'dir:sessions', 'file:z.txt'],
-    )
+    const names = entries.map((entry) => `${entry.kind}:${entry.name}`)
+    assert.ok(names.includes('dir:dir'), names.join(', '))
+    assert.ok(names.includes('file:z.txt'), names.join(', '))
+    assert.ok(names.indexOf('dir:dir') < names.indexOf('file:z.txt'), '目录排在文件之前')
   } finally {
     await harness.dispose()
   }
@@ -66,7 +66,7 @@ test('list sorts directories before files', async () => {
 test('reading a directory as a file fails with a clear code', async () => {
   const harness = await createHarness()
   try {
-    await assert.rejects(() => harness.booted.ctx.fs.readText('.', harness.dir), /is a directory/)
+    await assert.rejects(() => harness.ctx.fs.readText('.', harness.dir), /is a directory/)
   } finally {
     await harness.dispose()
   }

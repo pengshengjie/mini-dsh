@@ -1,0 +1,16 @@
+# The dsh-web-app bundle patch: the Web surface over dsh-base. It mounts the HTTP
+# host, the RPC handlers, and the startup that opens the agent session and listens.
+
+- insert:
+    - id: webserver
+      name: '../../host/webserver/src/index.ts'
+      config:
+        host: '127.0.0.1'
+        port: !!js ctx.get('launchOptions')?.port ?? 0
+        version: !!js ctx.get('profileContext')?.version ?? '0.0.0'
+
+    - id: api-gateway
+      name: '../../api/gateway/src/handlers.ts'
+
+    - id: web-startup
+      name: './src/startup.ts'

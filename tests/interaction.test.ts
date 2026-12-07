@@ -7,9 +7,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
-import { ApprovalService, type ApprovalRequest } from '../src/interaction/user-approval/index.ts'
-import type { QuestionRequest } from '../src/interaction/user-questions/index.ts'
-import { createHarness, type Script } from './helpers.ts'
+import { ApprovalService, type ApprovalRequest } from '@/packages/interaction/user-approval/src/index.ts'
+import type { QuestionRequest } from '@/packages/interaction/user-questions/src/index.ts'
+import { createHarness, type Script } from '@/tests/helpers.ts'
 
 /** 轮询直到条件成立。 */
 async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
@@ -53,9 +53,9 @@ test('取消信号让等待立即结束', async () => {
 })
 
 test('拒绝 bash 后工具返回 DENIED，轮次继续跑完', async () => {
-  const harness = await createHarness([], toolScript('bash', { command: 'echo hi' }), 'manual')
+  const harness = await createHarness({ script: toolScript('bash', { command: 'echo hi' }), approval: 'manual' })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     let requested: ApprovalRequest | undefined
     ctx.on('approval/request', (request) => {
       requested = request
@@ -80,9 +80,9 @@ test('拒绝 bash 后工具返回 DENIED，轮次继续跑完', async () => {
 })
 
 test('放行后工具正常执行', async () => {
-  const harness = await createHarness([], toolScript('bash', { command: 'echo approved' }), 'manual')
+  const harness = await createHarness({ script: toolScript('bash', { command: 'echo approved' }), approval: 'manual' })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     let requested: ApprovalRequest | undefined
     ctx.on('approval/request', (request) => {
       requested = request
@@ -103,9 +103,9 @@ test('放行后工具正常执行', async () => {
 })
 
 test('approval=never 时不再请求确认', async () => {
-  const harness = await createHarness([], toolScript('bash', { command: 'echo silent' }), 'manual')
+  const harness = await createHarness({ script: toolScript('bash', { command: 'echo silent' }), approval: 'manual' })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     await ctx.settings.update({ approval: 'never' })
 
     let requested = false
@@ -122,9 +122,9 @@ test('approval=never 时不再请求确认', async () => {
 })
 
 test('ask_user 把回答回填成工具结果', async () => {
-  const harness = await createHarness([], toolScript('ask_user', { question: 'which one?' }), 'manual')
+  const harness = await createHarness({ script: toolScript('ask_user', { question: 'which one?' }), approval: 'manual' })
   try {
-    const { ctx, agent } = harness.booted
+    const { ctx, agent } = harness
     let asked: QuestionRequest | undefined
     ctx.on('question/request', (request) => {
       asked = request
